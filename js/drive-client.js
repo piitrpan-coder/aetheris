@@ -1,10 +1,11 @@
 /**
- * Google Drive: přihlášení opsáním kódu a jeden soubor ve skryté složce aplikace.
- * Oprávnění drive.appdata nedovoluje číst nic jiného z Drive.
+ * Google Drive: přihlášení opsáním kódu a jeden soubor aplikace.
+ * Oprávnění drive.file dovoluje vidět jen soubory, které aplikace sama vytvořila.
+ * (Skrytou složku drive.appdata Google u přihlášení kódem odmítá, ač ji dokumentace uvádí.)
  * Údaje přihlášení se ukládají mimo předponu `aetheris_`, aby se nedostaly do záloh.
  */
 const KEY = 'aetherisdrive_v1';
-const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DEVICE_URL = 'https://oauth2.googleapis.com/device/code';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const FILES_URL = 'https://www.googleapis.com/drive/v3/files';
@@ -132,7 +133,7 @@ export function createDriveClient({ request, storage, wait = ms => new Promise(r
     }
 
     async function findFile() {
-        const query = form({ spaces: 'appDataFolder', q: `name='${FILE_NAME}'`, orderBy: 'modifiedTime desc', fields: 'files(id)' });
+        const query = form({ q: `name='${FILE_NAME}' and trashed=false`, orderBy: 'modifiedTime desc', fields: 'files(id)' });
         return parseJson(await api('GET', `${FILES_URL}?${query}`)).files?.[0]?.id || null;
     }
 
@@ -148,7 +149,7 @@ export function createDriveClient({ request, storage, wait = ms => new Promise(r
             return;
         }
         const boundary = 'aetheris-sync-boundary';
-        const meta = JSON.stringify({ name: FILE_NAME, parents: ['appDataFolder'] });
+        const meta = JSON.stringify({ name: FILE_NAME });
         const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n`
             + `--${boundary}\r\nContent-Type: application/json\r\n\r\n${content}\r\n--${boundary}--`;
         const text = await api('POST', `${UPLOAD_URL}?uploadType=multipart`, { 'Content-Type': `multipart/related; boundary=${boundary}` }, body);
