@@ -1,3 +1,4 @@
+import { streamUrl } from './drive-books.js';
 import { readAudioMetadata } from './audio-metadata.js';
 import { chapterLabel } from './labels.js';
 import { getBookMeta, setBookMeta } from './book-meta.js';
@@ -874,6 +875,57 @@ export class AudiobookPlayer {
             bookId: this.computeBookId(items),
             chapterCount: items.length,
             durations: items.map(i => i.durationSec)
+        };
+    }
+
+    driveItems(book) {
+        return book.chapters.map((c, index) => ({
+            title: c.title,
+            trackNumber: c.trackNumber,
+            album: book.title,
+            artist: book.author,
+            fileName: c.name,
+            size: c.size,
+            remoteUrl: streamUrl(c),
+            index
+        }));
+    }
+
+    describeDriveBook(book) {
+        return { bookId: this.computeBookId(this.driveItems(book)), chapterCount: book.chapters.length, durations: [] };
+    }
+
+    /** Kniha přehrávaná přímo z Google Disku. */
+    async loadDriveBook(book, { autoPlay = true } = {}) {
+        this.leaveCurrentBook();
+        this.stopNativePlayback();
+        this.isNativeMode = false;
+        this.chapters = this.driveItems(book);
+        this.sourceTitle = book.title;
+        this.sourceAuthor = book.author;
+        this.setCoverBlob(null);
+        this.sourceCoverUrl = book.cover || null;
+        this.bookId = this.computeBookId(this.chapters);
+        this.bookStorageKey = `${STORAGE_PREFIX}${this.bookId}`;
+        this.applyBookMeta();
+        this.loadBookmarks();
+        this.loadMarks();
+        try {
+            localStorage.setItem(LAST_BOOK_KEY, JSON.stringify({
+                type: 'drive', driveKey: book.key, title: this.bookTitle, updatedAt: Date.now()
+            }));
+        } catch (_) {}
+
+        const { startIdx, startTime, restored } = this.readSavedProgress();
+        this.audioEngine.attachAudioElement(this.audioEl);
+        await this.selectChapter(startIdx, autoPlay, startTime);
+        return {
+            count: this.chapters.length,
+            bookTitle: this.bookTitle,
+            bookAuthor: this.bookAuthor,
+            restored,
+            chapterTitle: chapterLabel(startIdx, this.chapters[startIdx].title, this.sourceTitle),
+            startTime
         };
     }
 

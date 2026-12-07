@@ -29,7 +29,7 @@ function nativeTransport(bridge) {
 }
 
 function workerTransport() {
-    return async message => {
+    return async message => { // binary: odpověď přijde jako Blob
         const registration = await navigator.serviceWorker.ready;
         return new Promise((resolve, reject) => {
             const channel = new MessageChannel();
@@ -44,7 +44,7 @@ function workerTransport() {
     };
 }
 
-export function createDriveSync({ audiobook, showToast, onApplied }) {
+export function createDriveSync({ audiobook, showToast, onApplied, onAuthChange }) {
     const bridge = window.AetherisNative?.httpRequest ? window.AetherisNative : null;
     // Web bez https nemá service worker, tam synchronizace není
     const supported = Boolean(bridge) || (!window.AetherisNative && 'serviceWorker' in navigator && window.isSecureContext);
@@ -163,6 +163,7 @@ export function createDriveSync({ audiobook, showToast, onApplied }) {
             if (!await client.finishLogin(login, () => attempt !== loginAttempt)) return;
             endLogin();
             lastResult = '';
+            onAuthChange?.();
             render('Připojeno, synchronizuji…');
             await sync();
         } catch (err) {
@@ -186,6 +187,7 @@ export function createDriveSync({ audiobook, showToast, onApplied }) {
         client.signOut();
         lastResult = '';
         render();
+        onAuthChange?.();
     });
 
     document.getElementById('localAudioPlayer').addEventListener('pause', () => {
@@ -208,5 +210,6 @@ export function createDriveSync({ audiobook, showToast, onApplied }) {
     idInput.value = saved.clientId;
     secretInput.value = saved.clientSecret;
     render();
-    return { sync };
+    // Knihy z Disku se zatím přehrávají jen na webu, tablet má vlastní přehrávač
+    return { sync, client: bridge ? null : client };
 }

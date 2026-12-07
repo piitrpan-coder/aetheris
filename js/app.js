@@ -1,5 +1,7 @@
 import { IS_IOS } from './platform.js';
 import { createDriveSync } from './drive-sync.js';
+import { createDriveBooks } from './drive-books.js';
+import { imageToCover } from './book-meta.js';
 import { sceneBook } from './book-info.js';
 import { createExternalUI } from './external-ui.js';
 import { WakeLockManager } from './wake-lock.js';
@@ -124,6 +126,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     let editingBookmarkId = null;
     let voiceNotes = null;
     let libraryHome = null;
+    let driveBooks = null;
+    let driveRefreshedAt = 0;
     let libraryShownAt = -Infinity;     // kdy scéna naposledy dostala seznam knih
     const failedCovers = new Set();
 
@@ -1219,6 +1223,25 @@ document.addEventListener('DOMContentLoaded', async () => {
         btnCloseWelcome.classList.toggle('is-hidden', !isStarted);
         clearTimeout(hideUiTimer);
         libraryHome.show();
+        refreshDriveBooks();
+    }
+
+    const btnDiskAdd = document.getElementById('btnDiskAdd');
+    btnDiskAdd.addEventListener('click', () => audiobook.persistProgress());
+
+    /** Seznam knih na Disku se obnovuje nejvýš jednou za minutu, po výběru hned. */
+    async function refreshDriveBooks({ force = false } = {}) {
+        if (!driveBooks) return;
+        btnDiskAdd.classList.toggle('is-hidden', !driveSync.client.isConnected());
+        if (!force && Date.now() - driveRefreshedAt < 60_000) return;
+        driveRefreshedAt = Date.now();
+        try {
+            await driveBooks.shareAuth();
+            if (await driveBooks.refresh() || force) await libraryHome.render();
+        } catch (err) {
+            driveRefreshedAt = 0;
+            if (force) showToast(err.message || 'Knihy z Disku se nenačetly.', 'error');
+        }
     }
 
     function closeMainMenu() {
@@ -1712,7 +1735,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             lastRenderedChapterKey = '';
             lastRenderedBookmarksKey = '';
             let info;
-            if (entry.kind === 'native') {
+            if (entry.kind === 'drive') {
+                await driveBooks.shareAuth();
+                info = await audiobook.loadDriveBook(entry.source);
+            } else if (entry.kind === 'native') {
                 info = await audiobook.loadNativeBook(entry.source);
             } else if (entry.kind === 'stored') {
                 showToast(`Načítám „${entry.title}“…`, 'info');
@@ -1785,6 +1811,21 @@ document.addEventListener('DOMContentLoaded', async () => {
                     } catch (_) {}
                 }
             }
+        }
+
+        const driveBook = last?.type === 'drive' ? driveBooks?.find(last.driveKey) : null;
+        if (driveBook) {
+            try {
+                lastRenderedChapterKey = '';
+                lastRenderedBookmarksKey = '';
+                await driveBooks.shareAuth();
+                const info = await audiobook.loadDriveBook(driveBook, { autoPlay });
+                await onAppStarted(`Kniha: ${audiobook.currentIndex + 1}/${info.count}`, false);
+                if (launchMode !== 'home') {
+                    showToast(`${autoPlay ? 'Pokračuji' : 'Připraveno'}: ${info.chapterTitle} (${formatTime(info.startTime)})`, 'success');
+                }
+                return true;
+            } catch (_) {}
         }
 
         // B) Lokálně uložená kniha v IndexedDB knihovně
@@ -1877,7 +1918,21 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     listenUI = createListenUI({ audiobook, settings });
 
+    // Synchronizace vzniká dřív než knihovna, ta z jejího přihlášení čte knihy na Disku
+    const driveSync = createDriveSync({
+        audiobook,
+        showToast,
+        onApplied: () => {
+            if (libraryHome && !welcomeOverlay.classList.contains('is-dismissed')) libraryHome.render();
+        },
+        onAuthChange: () => refreshDriveBooks({ force: true })
+    });
+    if (driveSync.client) {
+        driveBooks = createDriveBooks({ client: driveSync.client, storage: localStorage, makeCover: blob => imageToCover(blob) });
+    }
+
     libraryHome = createLibraryHome({
+        drive: driveBooks,
         audio,
         audiobook,
         library,
@@ -1915,17 +1970,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (isNative && window.AetherisNative.uploadStart) {
         uploadUI = createUploadUI({ native: window.AetherisNative, showToast, onClosed: () => libraryHome.render() });
     }
-    const driveSync = createDriveSync({
-        audiobook,
-        showToast,
-        onApplied: () => {
-            if (!welcomeOverlay.classList.contains('is-dismissed')) libraryHome.render();
-        }
-    });
     animateLoop();
     // Nejdřív místa z Drive, ať se naváže na to novější; pomalá síť start nezdrží
     await Promise.race([driveSync.sync(), new Promise(done => setTimeout(done, 2500))]);
     await resumeOnLaunch();
+    // Po návratu z výběru souborů se knihovna otevře a seznam se načte hned
+    if (new URLSearchParams(location.search).has('disk')) {
+        history.replaceState(null, '', location.pathname);
+        openMainMenu();
+        showToast('Načítám knihy z Disku…', 'info');
+        refreshDriveBooks({ force: true });
+    } else {
+        refreshDriveBooks();
+    }
     // Až po navázání na knihu, jinak by upozornění hned přepsalo její hlášení
     const brokenScenes = sceneRegistry.getCustomScenes().filter(item => item.scene.error).map(item => item.scene.name);
     if (brokenScenes.length) {

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aetheris – přidat z Disku</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; background: #070a14; color: #e8ecf8; max-width: 34rem; margin: 0 auto; padding: calc(1rem + env(safe-area-inset-top)) 1rem 2rem; }
+input, button, a.button { font: inherit; display: block; width: 100%; box-sizing: border-box; padding: .8rem 1rem; margin: .6rem 0; border-radius: .8rem; border: 1px solid #ffffff2e; background: #151a2b; color: inherit; text-align: center; text-decoration: none; }
+button.primary { background: #4338ca; border-color: #6366f1; }
+p { color: #aab4cc; }
+</style>
+</head>
+<body>
+<h1>Přidat knihy z Disku</h1>
+<p>Otevři složku knihy a označ všechny její kapitoly. Samotná složka nestačí. Aplikace uvidí jen to, co označíš.</p>
+<div id="keyBox">
+    <input id="apiKey" placeholder="Klíč API" aria-label="Klíč API" autocapitalize="off" autocomplete="off" spellcheck="false">
+</div>
+<button id="pick" type="button" class="primary">Vybrat soubory</button>
+<p id="status" role="status" aria-live="polite"></p>
+<a class="button" href="./?disk=1">Zpět do knihovny</a>
+
+<script type="module">
+// Samostatná stránka: okno Googlu potřebuje jeho skripty, ty do aplikace se scénami nepatří
+import { createDriveClient } from './js/drive-client.js';
+
+const $ = id => document.getElementById(id);
+const KEY = 'aetherisdrive_pickerkey';
+const HIDDEN = 'aetherisdrive_hidden';
+const client = createDriveClient({
+    storage: localStorage,
+    request: async ({ method, url, headers, body }) => {
+        const res = await fetch(url, { method, headers, body, cache: 'no-store' });
+        return { status: res.status, text: await res.text() };
+    }
+});
+
+const say = text => { $('status').textContent = text; };
+$('apiKey').value = localStorage.getItem(KEY) || '';
+if (!client.isConnected()) {
+    say('Nejdřív v aplikaci připoj Google Disk (Nastavení).');
+    $('pick').disabled = true;
+}
+
+function loadPicker() {
+    return new Promise((resolve, reject) => {
+        if (window.google?.picker) {
+            resolve();
+            return;
+        }
+        document.head.append(Object.assign(document.createElement('script'), {
+            src: 'https://apis.google.com/js/api.js',
+            onload: () => gapi.load('picker', resolve),
+            onerror: () => reject(new Error('Okno Googlu se nenačetlo. Jsi připojený k internetu?'))
+        }));
+    });
+}
+
+function picked(data) {
+    if (data.action !== 'picked') return;
+    // Znovu označená kniha se má ukázat, i když byla dřív z knihovny odebraná
+    let hidden = [];
+    try {
+        hidden = JSON.parse(localStorage.getItem(HIDDEN)) || [];
+    } catch (_) {}
+    localStorage.setItem(HIDDEN, JSON.stringify(hidden.filter(key => !data.docs.some(d => d.parentId === key || d.id === key))));
+    const count = data.docs.length;
+    say(`Povoleno souborů: ${count}.${count === 50 ? ' Okno Googlu bere nejvýš 50 najednou, zbytek vyber znovu.' : ''}`);
+}
+
+$('pick').addEventListener('click', async () => {
+    const apiKey = $('apiKey').value.trim();
+    if (!apiKey) {
+        say('Vlož klíč API z Google Console.');
+        return;
+    }
+    localStorage.setItem(KEY, apiKey);
+    try {
+        say('Otevírám okno Googlu…');
+        const token = await client.token();
+        await loadPicker();
+        say('');
+        const view = new google.picker.DocsView(google.picker.ViewId.DOCS).setIncludeFolders(true).setParent('root');
+        new google.picker.PickerBuilder()
+            .setOAuthToken(token)
+            .setDeveloperKey(apiKey)
+            .setAppId(client.credentials().clientId.split('-')[0]) // číslo projektu je začátek ID klienta
+            .setOrigin(location.origin)
+            .addView(view)
+            .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
+            .setMaxItems(1000)
+            .setCallback(picked)
+            .build()
+            .setVisible(true);
+    } catch (err) {
+        say(err.message);
+    }
+});
+</script>
+</body>
+</html>

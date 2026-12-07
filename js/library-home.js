@@ -34,7 +34,7 @@ function statusText(entry) {
     return `Kapitola ${entry.index + 1} z ${entry.chapterCount}`;
 }
 
-export function createLibraryHome({ audio, audiobook, library, native, openBook, showToast, onBookMetaChanged }) {
+export function createLibraryHome({ audio, audiobook, library, native, drive, openBook, showToast, onBookMetaChanged }) {
     const $ = id => document.getElementById(id);
     const hero = $('homeContinue');
     const search = $('homeSearch');
@@ -170,6 +170,23 @@ export function createLibraryHome({ audio, audiobook, library, native, openBook,
                 sourceCover: url,
                 folder: '',
                 size: book.totalSize || 0,
+                other: false
+            });
+        }
+
+        // Kniha, kterou má zařízení u sebe, má před stejnou knihou na Disku přednost
+        for (const book of drive?.list() || []) {
+            const described = audiobook.describeDriveBook(book);
+            if (list.some(b => b.bookId === described.bookId)) continue;
+            list.push({
+                ...described,
+                kind: 'drive',
+                source: book,
+                sourceTitle: book.title,
+                sourceAuthor: book.author,
+                sourceCover: book.cover,
+                folder: 'Google Disk',
+                size: book.size,
                 other: false
             });
         }
@@ -392,7 +409,7 @@ export function createLibraryHome({ audio, audiobook, library, native, openBook,
     function updateEditorButtons() {
         btnFinished.textContent = editing.status === 'finished' ? 'Označit jako nedoposlechnutou' : 'Označit jako doposlechnutou';
         btnRestart.disabled = editing.status === 'new' && editing.time < 1;
-        btnRemove.classList.toggle('is-hidden', editing.kind !== 'stored');
+        btnRemove.classList.toggle('is-hidden', editing.kind !== 'stored' && editing.kind !== 'drive');
         btnRemove.textContent = removeArmed ? 'Opravdu odebrat?' : 'Odebrat z knihovny';
     }
 
@@ -478,7 +495,8 @@ export function createLibraryHome({ audio, audiobook, library, native, openBook,
         const entry = editing;
         closeEditor();
         try {
-            await library.deleteBook(entry.bookId);
+            if (entry.kind === 'drive') drive.hide(entry.source.key);
+            else await library.deleteBook(entry.bookId);
             showToast(`Odebráno z knihovny: ${entry.title}`, 'info');
         } catch (_) {
             showToast('Knihu se nepodařilo odebrat', 'error');

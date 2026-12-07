@@ -120,17 +120,37 @@ export function createDriveClient({ request, storage, wait = ms => new Promise(r
         return data.access_token;
     }
 
-    async function api(method, url, headers = {}, body = undefined) {
-        let res = await request({ method, url, headers: { ...headers, Authorization: `Bearer ${await accessToken()}` }, body });
+    async function api(method, url, headers = {}, body = undefined, binary = false) {
+        let res = await request({ method, url, headers: { ...headers, Authorization: `Bearer ${await accessToken()}` }, body, binary });
         if (res.status === 401) {
-            res = await request({ method, url, headers: { ...headers, Authorization: `Bearer ${await accessToken(true)}` }, body });
+            res = await request({ method, url, headers: { ...headers, Authorization: `Bearer ${await accessToken(true)}` }, body, binary });
         }
         if (res.status < 200 || res.status >= 300) {
             const reason = parseJson(res.text).error?.message || '';
             throw new DriveError(`Drive odpověděl chybou ${res.status}. ${reason}`.trim(), String(res.status));
         }
-        return res.text;
+        return binary ? res.blob : res.text;
     }
+
+    /** Všechny zvukové soubory, které aplikace smí vidět. */
+    async function listAudio() {
+        const files = [];
+        let pageToken = '';
+        do {
+            const query = form({
+                q: "mimeType contains 'audio/' and trashed=false", pageSize: '1000',
+                fields: 'nextPageToken,files(id,name,size,mimeType,parents)', ...(pageToken && { pageToken })
+            });
+            const data = parseJson(await api('GET', `${FILES_URL}?${query}`));
+            files.push(...(data.files || []));
+            pageToken = data.nextPageToken || '';
+        } while (pageToken);
+        return files;
+    }
+
+    /** Začátek souboru, kde jsou údaje o nahrávce a obal. */
+    const readHead = (id, bytes) =>
+        api('GET', `${FILES_URL}/${encodeURIComponent(id)}?alt=media`, { Range: `bytes=0-${bytes - 1}` }, undefined, true);
 
     async function findFile() {
         const query = form({ q: `name='${FILE_NAME}' and trashed=false`, orderBy: 'modifiedTime desc', fields: 'files(id)' });
@@ -161,6 +181,9 @@ export function createDriveClient({ request, storage, wait = ms => new Promise(r
         finishLogin,
         download,
         upload,
+        listAudio,
+        readHead,
+        token: () => accessToken(),
         isConnected: () => Boolean(read().refreshToken),
         credentials: () => ({ clientId: read().clientId || '', clientSecret: read().clientSecret || '' }),
         signOut() {

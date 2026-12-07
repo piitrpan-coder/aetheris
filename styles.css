@@ -2459,6 +2459,16 @@ input[type="range"]::-webkit-slider-thumb {
     }
 }
 
+#btnDiskAdd {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+}
+
+#btnDiskAdd.is-hidden {
+    display: none;
+}
+
 /* Google Drive v Nastavení */
 #driveRow .bookmark-note-input {
     flex: none;

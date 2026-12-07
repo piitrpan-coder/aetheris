@@ -3,19 +3,21 @@
  * Přednost má síť, aby se úpravy projevily hned; bez ní poslouží uložená kopie.
  * Nový soubor aplikace patří do seznamu, jinak bez internetu chybí.
  */
-const CACHE = 'aetheris-v2';
+const CACHE = 'aetheris-v3';
 const NETWORK_WAIT_MS = 4000;
+const AUTH_CACHE = 'aetheris-drive-auth'; // přihlášení k Disku pro přehrávání
 
 const FILES = [
     './',
     'index.html',
+    'disk.html',
     'styles.css',
     'manifest.webmanifest',
     'icons/icon-180.png',
     'icons/icon-512.png',
     ...[
         'app', 'audio-engine', 'audio-metadata', 'audiobook-player', 'backup', 'book-info', 'book-meta',
-        'cover-palette', 'drive-client', 'drive-places', 'drive-sync', 'external-ui', 'foreign-host', 'foreign-runner', 'gestures', 'labels', 'library-home',
+        'cover-palette', 'drive-books', 'drive-client', 'drive-places', 'drive-sync', 'external-ui', 'foreign-host', 'foreign-runner', 'gestures', 'labels', 'library-home',
         'library-store', 'listen-stats', 'listen-ui', 'look-ui', 'palettes', 'platform', 'scene-registry',
         'settings', 'sleep-ui', 'stats-ui', 'timeline-helper', 'touch-lock', 'universe-ui', 'universe',
         'upload-ui', 'video-layer', 'visual-engine', 'voice-notes', 'wake-lock', 'webgl-helper'
@@ -38,7 +40,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
     event.waitUntil(
         caches.keys()
-            .then(names => Promise.all(names.filter(n => n !== CACHE).map(n => caches.delete(n))))
+            .then(names => Promise.all(names.filter(n => n !== CACHE && n !== AUTH_CACHE).map(n => caches.delete(n))))
             .then(() => self.clients.claim())
     );
 });
@@ -84,7 +86,7 @@ async function respond(request) {
 const GOOGLE_HOSTS = ['oauth2.googleapis.com', 'www.googleapis.com'];
 
 self.addEventListener('message', event => {
-    const { type, method, url, headers, body } = event.data || {};
+    const { type, method, url, headers, body, binary } = event.data || {};
     const port = event.ports[0];
     if (type !== 'google' || !port) return;
     const target = new URL(url);
@@ -94,13 +96,64 @@ self.addEventListener('message', event => {
     }
     event.waitUntil(
         fetch(target, { method, headers, body, cache: 'no-store' })
-            .then(async res => port.postMessage({ status: res.status, text: await res.text() }))
+            .then(async res => port.postMessage(binary && res.ok
+                ? { status: res.status, blob: await res.blob() }
+                : { status: res.status, text: await res.text() }))
             .catch(() => port.postMessage({ status: 0, text: '' }))
     );
 });
 
+/** Přihlášení se obnovuje tady, protože stránka se zamčeným telefonem spí. */
+async function driveToken(force) {
+    const cache = await caches.open(AUTH_CACHE);
+    const stored = await cache.match('auth');
+    if (!stored) return '';
+    const auth = await stored.json();
+    if (!force && auth.accessToken && Date.now() < auth.accessUntil - 60000) return auth.accessToken;
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            client_id: auth.clientId, client_secret: auth.clientSecret,
+            refresh_token: auth.refreshToken, grant_type: 'refresh_token'
+        }).toString()
+    });
+    const data = await res.json();
+    if (!data.access_token) return '';
+    await cache.put('auth', new Response(JSON.stringify({
+        ...auth, accessToken: data.access_token, accessUntil: Date.now() + (data.expires_in || 0) * 1000
+    })));
+    return data.access_token;
+}
+
+/** Přehrávač neumí poslat přihlášení, proto mu soubor z Disku podává worker. */
+async function driveStream(request, url) {
+    const id = url.pathname.split('/').pop();
+    const size = Number(url.searchParams.get('size'));
+    const match = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get('Range') || '');
+    const start = match ? Number(match[1]) : 0;
+    const end = match && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+    const load = async force => {
+        const headers = { Authorization: `Bearer ${await driveToken(force)}` };
+        if (match) headers.Range = `bytes=${start}-${end}`;
+        return fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, { headers });
+    };
+    let answer = await load(false);
+    if (answer.status === 401) answer = await load(true);
+    if (!answer.ok) return new Response('', { status: answer.status });
+    const out = {
+        'Content-Type': url.searchParams.get('type') || 'audio/mpeg',
+        'Content-Length': String(end - start + 1),
+        'Accept-Ranges': 'bytes'
+    };
+    if (match) out['Content-Range'] = `bytes ${start}-${end}/${size}`;
+    return new Response(answer.body, { status: match ? 206 : 200, headers: out });
+}
+
 self.addEventListener('fetch', event => {
     const { request } = event;
-    if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-    event.respondWith(respond(request));
+    const url = new URL(request.url);
+    if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+    if (url.pathname.includes('/drive-stream/')) event.respondWith(driveStream(request, url));
+    else event.respondWith(respond(request));
 });
