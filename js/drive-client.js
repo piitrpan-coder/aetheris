@@ -42,7 +42,12 @@ export function createDriveClient({ request, storage, wait = ms => new Promise(r
         const res = await request({ method: 'POST', url: DEVICE_URL, headers: FORM_HEADERS, body: form({ client_id: clientId, scope: SCOPE }) });
         const data = parseJson(res.text);
         if (res.status !== 200 || !data.device_code) {
-            throw new DriveError(data.error === 'invalid_client' ? 'Google tohle ID klienta nezná.' : 'Přihlášení se nepodařilo zahájit.', data.error);
+            // Důvod od Googlu se ukazuje celý, bez něj se chyba nastavení nedá dohledat
+            const detail = data.error_description || data.error || data.error_code || '';
+            const message = /client type/i.test(detail) ? 'Klient má špatný typ, v Console musí být „TVs and Limited Input devices“.'
+                : data.error === 'invalid_client' ? 'Google tohle ID klienta nezná.'
+                    : `Přihlášení se nepodařilo zahájit (${res.status}${detail ? `: ${detail}` : ''}).`;
+            throw new DriveError(message, data.error);
         }
         return {
             clientId,
@@ -87,7 +92,8 @@ export function createDriveClient({ request, storage, wait = ms => new Promise(r
                 continue;
             }
             const reason = data.error === 'access_denied' ? 'Přístup byl zamítnut.'
-                : data.error === 'invalid_client' ? 'Google nepřijal tajný klíč klienta.' : 'Přihlášení se nezdařilo.';
+                : data.error === 'invalid_client' ? 'Google nepřijal tajný klíč klienta.'
+                    : `Přihlášení se nezdařilo (${res.status}: ${data.error_description || data.error || 'bez důvodu'}).`;
             throw new DriveError(reason, data.error);
         }
         throw new DriveError('Platnost kódu vypršela, zkus to znovu.', 'expired');
