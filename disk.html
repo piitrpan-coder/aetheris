@@ -9,21 +9,33 @@ body { font: 16px/1.5 system-ui, sans-serif; background: #070a14; color: #e8ecf8
 input, button, a.button { font: inherit; display: block; width: 100%; box-sizing: border-box; padding: .8rem 1rem; margin: .6rem 0; border-radius: .8rem; border: 1px solid #ffffff2e; background: #151a2b; color: inherit; text-align: center; text-decoration: none; }
 button.primary { background: #4338ca; border-color: #6366f1; }
 p { color: #aab4cc; }
+#address { overflow-wrap: anywhere; user-select: all; }
 </style>
 </head>
 <body>
 <h1>Přidat knihy z Disku</h1>
+<section id="onComputer" hidden>
+    <p>Na iPhonu okno Googlu pro výběr nefunguje, knihu přidej na počítači. Stačí to jednou.</p>
+    <ol>
+        <li>Na počítači otevři <strong id="address"></strong></li>
+        <li>Označ všechny kapitoly knihy.</li>
+        <li>Vrať se sem a klepni na Zpět do knihovny.</li>
+    </ol>
+</section>
+<div id="picker">
 <p>Otevři složku knihy a označ všechny její kapitoly. Samotná složka nestačí. Aplikace uvidí jen to, co označíš.</p>
 <div id="keyBox">
     <input id="apiKey" placeholder="Klíč API" aria-label="Klíč API" autocapitalize="off" autocomplete="off" spellcheck="false">
 </div>
 <button id="pick" type="button" class="primary">Vybrat soubory</button>
 <p id="status" role="status" aria-live="polite"></p>
+</div>
 <a class="button" href="./?disk=1">Zpět do knihovny</a>
 
 <script type="module">
 // Samostatná stránka: okno Googlu potřebuje jeho skripty, ty do aplikace se scénami nepatří
 import { createDriveClient } from './js/drive-client.js';
+import { IS_IOS } from './js/platform.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'aetherisdrive_pickerkey';
@@ -37,6 +49,12 @@ const client = createDriveClient({
 });
 
 const say = text => { $('status').textContent = text; };
+// iPhone nepustí k okénku Googlu jeho přihlášení (cookies), takže tu zbývá jen návod
+if (IS_IOS) {
+    $('onComputer').hidden = false;
+    $('picker').hidden = true;
+    $('address').textContent = new URL('disk.html', location.href).href.replace(/^https:\/\/|\?.*$/g, '');
+}
 $('apiKey').value = localStorage.getItem(KEY) || '';
 if (!client.isConnected()) {
     say('Nejdřív v aplikaci připoj Google Disk (Nastavení).');

@@ -1228,6 +1228,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const btnDiskAdd = document.getElementById('btnDiskAdd');
     btnDiskAdd.addEventListener('click', () => audiobook.persistProgress());
+    if (IS_IOS) {
+        // Parametr ?ios=1 pro zkoušení na počítači se musí přenést
+        btnDiskAdd.href = `disk.html${location.search}`;
+        btnDiskAdd.lastChild.textContent = ' Jak přidat z Disku';
+    }
 
     /** Seznam knih na Disku se obnovuje nejvýš jednou za minutu, po výběru hned. */
     async function refreshDriveBooks({ force = false } = {}) {
