@@ -3,7 +3,7 @@
  * Přednost má síť, aby se úpravy projevily hned; bez ní poslouží uložená kopie.
  * Nový soubor aplikace patří do seznamu, jinak bez internetu chybí.
  */
-const CACHE = 'aetheris-v1';
+const CACHE = 'aetheris-v2';
 const NETWORK_WAIT_MS = 4000;
 
 const FILES = [
@@ -15,7 +15,7 @@ const FILES = [
     'icons/icon-512.png',
     ...[
         'app', 'audio-engine', 'audio-metadata', 'audiobook-player', 'backup', 'book-info', 'book-meta',
-        'cover-palette', 'external-ui', 'foreign-host', 'foreign-runner', 'gestures', 'labels', 'library-home',
+        'cover-palette', 'drive-client', 'drive-places', 'drive-sync', 'external-ui', 'foreign-host', 'foreign-runner', 'gestures', 'labels', 'library-home',
         'library-store', 'listen-stats', 'listen-ui', 'look-ui', 'palettes', 'platform', 'scene-registry',
         'settings', 'sleep-ui', 'stats-ui', 'timeline-helper', 'touch-lock', 'universe-ui', 'universe',
         'upload-ui', 'video-layer', 'visual-engine', 'voice-notes', 'wake-lock', 'webgl-helper'
@@ -79,6 +79,25 @@ async function respond(request) {
         throw error;
     }
 }
+
+// Stránka sama ven nesmí (kvůli cizím scénám), požadavky na Google za ni posílá worker
+const GOOGLE_HOSTS = ['oauth2.googleapis.com', 'www.googleapis.com'];
+
+self.addEventListener('message', event => {
+    const { type, method, url, headers, body } = event.data || {};
+    const port = event.ports[0];
+    if (type !== 'google' || !port) return;
+    const target = new URL(url);
+    if (target.protocol !== 'https:' || !GOOGLE_HOSTS.includes(target.host)) {
+        port.postMessage({ status: 403, text: '' });
+        return;
+    }
+    event.waitUntil(
+        fetch(target, { method, headers, body, cache: 'no-store' })
+            .then(async res => port.postMessage({ status: res.status, text: await res.text() }))
+            .catch(() => port.postMessage({ status: 0, text: '' }))
+    );
+});
 
 self.addEventListener('fetch', event => {
     const { request } = event;

@@ -1,4 +1,5 @@
 import { IS_IOS } from './platform.js';
+import { createDriveSync } from './drive-sync.js';
 import { sceneBook } from './book-info.js';
 import { createExternalUI } from './external-ui.js';
 import { WakeLockManager } from './wake-lock.js';
@@ -1914,7 +1915,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (isNative && window.AetherisNative.uploadStart) {
         uploadUI = createUploadUI({ native: window.AetherisNative, showToast, onClosed: () => libraryHome.render() });
     }
+    const driveSync = createDriveSync({
+        audiobook,
+        showToast,
+        onApplied: () => {
+            if (!welcomeOverlay.classList.contains('is-dismissed')) libraryHome.render();
+        }
+    });
     animateLoop();
+    // Nejdřív místa z Drive, ať se naváže na to novější; pomalá síť start nezdrží
+    await Promise.race([driveSync.sync(), new Promise(done => setTimeout(done, 2500))]);
     await resumeOnLaunch();
     // Až po navázání na knihu, jinak by upozornění hned přepsalo její hlášení
     const brokenScenes = sceneRegistry.getCustomScenes().filter(item => item.scene.error).map(item => item.scene.name);

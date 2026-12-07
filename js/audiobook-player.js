@@ -29,6 +29,18 @@ export function normalizeRate(value) {
     return Math.min(RATE_MAX, Math.max(RATE_MIN, Math.round(steps * RATE_STEP * 100) / 100));
 }
 
+/**
+ * Čas záznamu o místě. Pouhé otevření knihy ho nesmí omladit, jinak by druhé zařízení
+ * při synchronizaci přebilo novější poslech svým starým místem.
+ */
+export function placeStamp(previous, place, now = Date.now()) {
+    if (!previous) return place.chapterIndex === 0 && place.currentTime < 3 ? 0 : now;
+    const same = previous.chapterIndex === place.chapterIndex
+        && Math.abs(previous.currentTime - place.currentTime) < 2
+        && previous.playbackRate === place.playbackRate;
+    return same ? (previous.updatedAt || 0) : now;
+}
+
 export function getLastBookInfo() {
     try {
         const raw = localStorage.getItem(LAST_BOOK_KEY);
@@ -740,6 +752,35 @@ export class AudiobookPlayer {
             chapterTitle: chapterLabel(startIdx, this.chapters[startIdx].title, this.sourceTitle),
             startTime
         };
+    }
+
+    /** Převezme místo z druhého zařízení do otevřené pozastavené knihy. */
+    async adoptPlace(record) {
+        if (!this.hasChapters() || record.chapterIndex >= this.chapters.length) return;
+        if (this.isNativeMode) {
+            window.AetherisNative.nativeStop();
+            // Nejdřív zastavit, ať starý přehrávač nové místo nepřepíše
+            window.AetherisNative.restoreNativeProgress?.(JSON.stringify({
+                [this.bookId]: { ...record, done: Object.keys(record.marks.done).map(Number) }
+            }));
+        }
+        const { pausedAt } = this;
+        this.currentIndex = -1; // ať se opouštěné místo nezapíše jako novější
+        try {
+            localStorage.setItem(this.bookStorageKey, JSON.stringify({
+                chapterIndex: record.chapterIndex,
+                currentTime: record.currentTime,
+                playbackRate: record.playbackRate,
+                updatedAt: record.updatedAt
+            }));
+        } catch (_) {}
+        this.marks = { pos: { ...record.marks.pos }, done: { ...record.marks.done } };
+        this.marksRevision++;
+        this.saveMarks();
+        this.playbackRate = normalizeRate(record.playbackRate);
+        await this.selectChapter(record.chapterIndex, false, record.currentTime);
+        this.pausedAt = pausedAt;
+        this.emitState();
     }
 
     /** Po příštím spuštění se naváže na tuhle knihu z knihovny aplikace. */
@@ -1553,12 +1594,12 @@ export class AudiobookPlayer {
         const time = overrideTime !== null ? overrideTime : this.getCurrentTime();
         this.updateMark(this.currentIndex, time);
         try {
-            const payload = {
-                chapterIndex: this.currentIndex,
-                currentTime: time,
-                playbackRate: this.playbackRate,
-                updatedAt: Date.now()
-            };
+            const place = { chapterIndex: this.currentIndex, currentTime: time, playbackRate: this.playbackRate };
+            let previous = null;
+            try {
+                previous = JSON.parse(localStorage.getItem(this.bookStorageKey));
+            } catch (_) {}
+            const payload = { ...place, updatedAt: placeStamp(previous, place) };
             localStorage.setItem(this.bookStorageKey, JSON.stringify(payload));
         } catch (_) {}
     }

@@ -377,6 +377,34 @@
                     </div>
                 </div>
 
+                <div id="driveRow" class="setting-row is-hidden">
+                    <div class="setting-label">
+                        <div class="setting-name">Synchronizace míst přes Google Drive</div>
+                        <div id="driveStatus" class="setting-hint" role="status" aria-live="polite"></div>
+                    </div>
+                    <div id="driveSetup" class="backup-confirm">
+                        <input id="driveClientId" type="text" class="bookmark-note-input" placeholder="ID klienta" aria-label="ID klienta" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
+                        <input id="driveClientSecret" type="password" class="bookmark-note-input" placeholder="Tajný klíč klienta" aria-label="Tajný klíč klienta" autocomplete="off">
+                        <div class="segmented-group">
+                            <button id="btnDriveConnect" type="button" class="source-card-primary mini-pill">Připojit</button>
+                        </div>
+                    </div>
+                    <div id="driveCodeBox" class="backup-confirm upload-info is-hidden">
+                        <p class="setting-hint">Na libovolném zařízení otevři</p>
+                        <p id="driveUrl" class="upload-value"></p>
+                        <p class="setting-hint">a zadej kód</p>
+                        <p id="driveCode" class="upload-value"></p>
+                        <div class="segmented-group">
+                            <button id="btnDriveCopy" type="button" class="glass-pill mini-pill">Zkopírovat kód</button>
+                            <button id="btnDriveCancel" type="button" class="glass-pill mini-pill">Zrušit</button>
+                        </div>
+                    </div>
+                    <div id="driveConnected" class="segmented-group is-hidden">
+                        <button id="btnDriveSync" type="button" class="glass-pill mini-pill">Synchronizovat teď</button>
+                        <button id="btnDriveSignOut" type="button" class="glass-pill mini-pill">Odpojit</button>
+                    </div>
+                </div>
+
                 <div class="setting-row">
                     <div class="setting-label">
                         <div class="setting-name">Skrytí ovládacích lišt</div>
