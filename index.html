@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="cs" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#030408">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Aetheris">
+    <!-- Totéž, co aplikace v tabletu posílá v hlavičce: cizí scény nesmí na síť -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:; script-src 'self' data: 'unsafe-eval'; worker-src 'self' data:">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/icon-180.png">
+    <title>Aetheris — Real-time Audio &amp; Audiobook Vizualizér</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <svg class="icon-sprite" aria-hidden="true">
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zM14 5v14h4V5h-4z"/></symbol>
+        <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></symbol>
+        <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/></symbol>
+        <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></symbol>
+        <symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol>
+        <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2zm0 15l-5-2.2L7 18V5h10v13z"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8C12.92 3.04 12.46 3 12 3z"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm9 14H6V10h12v10zm-6-3a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></symbol>
+        <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></symbol>
+        <symbol id="i-look" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></symbol>
+        <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM13 9V3.5L18.5 9H13z"/></symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></symbol>
+        <symbol id="i-save" viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z"/></symbol>
+        <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 10h3v10H5zm5.5-6h3v16h-3zM16 13h3v7h-3z"/></symbol>
+        <symbol id="i-add" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+    </svg>
+
+    <!-- Hlavní vykreslovací plátna (2D + WebGL2 / post-processing) -->
+    <canvas id="visualizerCanvas"></canvas>
+    <canvas id="visualizerGlCanvas" class="is-hidden"></canvas>
+
+    <!-- Jemný okrajový záblesk při úderu basů -->
+    <div id="beatGlow" class="beat-glow" aria-hidden="true"></div>
+
+    <!-- Úvodní obrazovka: knihovna, pokračování v poslechu a ostatní zdroje zvuku -->
+    <div id="welcomeOverlay" class="welcome-overlay">
+        <div class="home">
+            <header class="home-header">
+                <h1 class="home-heading">Knihovna</h1>
+                <input id="homeSearch" type="search" class="home-search" placeholder="Hledat knihu nebo autora" aria-label="Hledat knihu nebo autora" autocomplete="off" enterkeyhint="search">
+                <button id="btnHomeRefresh" type="button" class="glass-pill mini-pill is-hidden" aria-label="Znovu načíst knihy z tabletu"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg> <span class="hide-sm">Obnovit</span></button>
+                <button id="btnCloseWelcome" type="button" class="glass-pill mini-pill is-hidden" aria-label="Zpět k vizualizaci"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg> Zpět</button>
+            </header>
+
+            <div class="home-body">
+                <div id="homePermission" class="home-permission is-hidden">
+                    <span>Povol aplikaci přístup k audiu a složka Audiobooks se načte sama.</span>
+                    <button id="btnNativePerm" type="button" class="source-card-primary mini-pill">Povolit přístup</button>
+                </div>
+
+                <section id="homeContinue" class="home-continue is-hidden" aria-label="Pokračovat v poslechu"></section>
+
+                <div class="home-toolbar">
+                    <div id="homeFilters" class="segmented-group home-filters">
+                        <button type="button" class="glass-pill mini-pill active" data-filter="all">Vše <span class="home-count">0</span></button>
+                        <button type="button" class="glass-pill mini-pill" data-filter="started">Rozposlouchané <span class="home-count">0</span></button>
+                        <button type="button" class="glass-pill mini-pill" data-filter="new">Nové <span class="home-count">0</span></button>
+                        <button type="button" class="glass-pill mini-pill" data-filter="finished">Doposlechnuté <span class="home-count">0</span></button>
+                    </div>
+                    <button id="btnHomeUniverse" type="button" class="glass-pill mini-pill is-hidden" aria-haspopup="dialog">✦ Vesmír</button>
+                    <button id="btnHomeStats" type="button" class="glass-pill mini-pill home-stats is-hidden" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-stats"/></svg> <span id="homeStatsText">Statistiky poslechu</span></button>
+                </div>
+
+                <div id="homeGrid" class="home-grid"></div>
+                <div id="homeEmpty" class="empty-hint is-hidden"></div>
+                <details id="homeOther" class="home-other is-hidden">
+                    <summary>Ostatní audio (<span id="homeOtherCount">0</span>)</summary>
+                    <div id="homeOtherGrid" class="home-grid"></div>
+                </details>
+            </div>
+
+            <footer class="home-sources">
+                <button id="btnPickFolderWelcome" type="button" class="glass-pill mini-pill not-ios"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg> Složka</button>
+                <label class="glass-pill mini-pill">
+                    <svg class="i" aria-hidden="true"><use href="#i-file"/></svg><span>Vybrat soubory</span>
+                    <input id="fileInputWelcome" type="file" accept="audio/*" multiple class="sr-only">
+                </label>
+                <button id="btnUpload" type="button" class="glass-pill mini-pill is-hidden"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg> Z počítače</button>
+                <button id="btnExternal" type="button" class="glass-pill mini-pill is-hidden">Jiný přehrávač</button>
+                <button id="btnStartSynth" type="button" class="glass-pill mini-pill">Ambient Demo</button>
+                <button id="btnStartMic" type="button" class="glass-pill mini-pill">Mikrofon</button>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Úprava knihy: obal, název, autor a stav -->
+    <section id="bookModal" class="settings-modal is-closed" role="dialog" aria-modal="true" aria-labelledby="bookModalTitle">
+        <div class="glass-panel settings-card">
+            <div class="settings-header">
+                <div>
+                    <h2 id="bookModalTitle" class="settings-title">Upravit knihu</h2>
+                    <p id="bookInfo" class="settings-sub"></p>
+                </div>
+                <div class="drawer-action-btns">
+                    <button id="btnBookCancel" type="button" class="glass-pill mini-pill">Zrušit</button>
+                    <button id="btnBookSave" type="button" class="source-card-primary mini-pill"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg> Uložit</button>
+                </div>
+            </div>
+            <div class="settings-body">
+                <div class="book-edit">
+                    <div class="book-edit-cover">
+                        <span id="bookCoverPreview"></span>
+                        <label class="glass-pill mini-pill">
+                            <span>Vybrat obal</span>
+                            <input id="bookCoverInput" type="file" accept="image/*" class="sr-only">
+                        </label>
+                        <button id="btnBookCoverReset" type="button" class="glass-pill mini-pill is-hidden">Původní obal</button>
+                    </div>
+                    <div class="book-edit-fields">
+                        <label class="setting-name" for="bookTitleInput">Název</label>
+                        <input id="bookTitleInput" type="text" class="bookmark-note-input" maxlength="160" autocomplete="off">
+                        <label class="setting-name" for="bookAuthorInput">Autor</label>
+                        <input id="bookAuthorInput" type="text" class="bookmark-note-input" maxlength="120" autocomplete="off">
+                        <div class="book-edit-actions">
+                            <button id="btnBookFinished" type="button" class="glass-pill mini-pill">Označit jako doposlechnutou</button>
+                            <button id="btnBookRestart" type="button" class="glass-pill mini-pill">Začít od začátku</button>
+                            <button id="btnBookRemove" type="button" class="glass-pill mini-pill is-hidden">Odebrat z knihovny</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Knihovna jako vesmír -->
+    <section id="universeView" class="universe-view is-closed" role="dialog" aria-modal="true" aria-labelledby="universeHeading">
+        <canvas id="universeCanvas" class="universe-canvas" aria-label="Knihy jako souhvězdí"></canvas>
+        <header class="universe-header">
+            <h2 id="universeHeading" class="universe-heading">Vesmír knih</h2>
+            <button id="btnUniverseClose" type="button" class="glass-pill mini-pill"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg> Zpět</button>
+        </header>
+        <p id="universeEmpty" class="universe-hint is-hidden">V knihovně zatím není žádná kniha.</p>
+        <p id="universeHint" class="universe-hint">Klepni na souhvězdí. Tahem se posouváš, dvěma prsty přibližuješ.</p>
+        <div id="universeCard" class="glass-panel universe-card is-hidden">
+            <div class="universe-card-text">
+                <div id="universeTitle" class="home-continue-title"></div>
+                <div id="universeAuthor" class="home-sub"></div>
+                <div id="universeInfo" class="home-sub"></div>
+            </div>
+            <button id="universePlay" type="button" class="source-card-primary mini-pill">Pokračovat</button>
+        </div>
+    </section>
+
+    <!-- Statistiky poslechu -->
+    <section id="statsModal" class="settings-modal is-closed" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+        <div class="glass-panel settings-card">
+            <div class="settings-header">
+                <div>
+                    <h2 id="statsTitle" class="settings-title">Statistiky poslechu</h2>
+                    <p class="settings-sub">Skutečný čas přehrávání knih z tabletu.</p>
+                </div>
+                <button id="btnStatsClose" type="button" class="source-card-primary mini-pill">Hotovo</button>
+            </div>
+            <div class="settings-body">
+                <dl class="stats-tiles">
+                    <div><dt>Dnes</dt><dd id="statsToday"></dd></div>
+                    <div><dt>Posledních 7 dní</dt><dd id="statsWeek"></dd></div>
+                    <div><dt>Celkem</dt><dd id="statsTotal"></dd></div>
+                </dl>
+                <p id="statsEmpty" class="empty-hint is-hidden">Zatím tu nic není. Čas se začne sčítat, jakmile si pustíš knihu z tabletu.</p>
+                <div id="statsDetail" class="stats-detail">
+                    <p id="statsReadout" class="setting-name" aria-live="polite"></p>
+                    <div id="statsChart" class="stats-chart" role="group" aria-label="Poslech v posledních 7 dnech"></div>
+                    <h3 class="setting-name">Po knihách</h3>
+                    <ul id="statsBooks" class="stats-books"></ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Nahrávání knih z počítače -->
+    <section id="uploadModal" class="settings-modal is-closed" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
+        <div class="glass-panel settings-card">
+            <div class="settings-header">
+                <div>
+                    <h2 id="uploadTitle" class="settings-title">Nahrát z počítače</h2>
+                    <p class="settings-sub">Počítač musí být na stejné Wi-Fi jako tablet.</p>
+                </div>
+                <button id="btnUploadClose" type="button" class="source-card-primary mini-pill">Hotovo</button>
+            </div>
+            <div class="settings-body">
+                <div id="uploadInfo" class="upload-info">
+                    <p class="setting-hint">1. V prohlížeči na počítači otevři</p>
+                    <p id="uploadUrl" class="upload-value"></p>
+                    <p class="setting-hint">2. Zadej kód</p>
+                    <p id="uploadCode" class="upload-value upload-code"></p>
+                </div>
+                <p id="uploadState" class="setting-name" role="status" aria-live="polite"></p>
+                <p class="setting-hint">Přenos není šifrovaný, používej jen domácí síť. Zavřením panelu se nahrávání vypne.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Odezva gest a zámek dotyku -->
+    <div id="gestureHint" class="gesture-hint" role="status" aria-live="polite"></div>
+    <div id="lockOverlay" class="lock-overlay is-hidden">
+        <button id="btnUnlock" type="button" class="lock-button"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><span>Podrž pro odemčení</span></button>
+    </div>
+
+    <!-- Tma po vypršení časovače spánku -->
+    <div id="sleepOverlay" class="sleep-overlay is-hidden" role="button" tabindex="0" aria-label="Tma po časovači spánku">
+        <div id="sleepHint" class="sleep-hint"></div>
+        <button id="btnSleepWake" type="button" class="sleep-wake">Rozsvítit</button>
+    </div>
+
+    <!-- Noční režim: ztlumení a teplejší barvy -->
+    <div id="nightVeil" class="night-veil" aria-hidden="true"></div>
+
+    <!-- Panel Spánek: časovač, noční režim a kde jsem usnul -->
+    <aside id="sleepPanel" class="look-panel sleep-panel glass-panel is-closed" aria-label="Časovač spánku">
+        <div class="look-header">
+            <h2 class="look-title">Spánek <span id="sleepStatus" class="setting-hint">Vypnuto</span></h2>
+            <button id="btnCloseSleep" type="button" class="glass-pill mini-pill" aria-label="Zavřít panel"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div id="sleepModes" class="segmented-group sleep-modes">
+            <button type="button" class="glass-pill mini-pill" data-mode="off">Vypnuto</button>
+            <button type="button" class="glass-pill mini-pill" data-mode="15">15 min</button>
+            <button type="button" class="glass-pill mini-pill" data-mode="30">30 min</button>
+            <button type="button" class="glass-pill mini-pill" data-mode="45">45 min</button>
+            <button type="button" class="glass-pill mini-pill" data-mode="60">60 min</button>
+            <button type="button" class="glass-pill mini-pill" data-mode="chapter">Konec kapitoly</button>
+        </div>
+        <div class="setting-hint">Posledních 30 s zvuk slábne. Prodloužíš klepnutím, zatřesením tabletu nebo tlačítkem na sluchátkách, a to ještě 3 minuty po vypnutí.</div>
+        <div class="sleep-night">
+            <span class="setting-name">Noční režim</span>
+            <div id="nightModes" class="segmented-group">
+                <button type="button" class="glass-pill mini-pill" data-night="off">Vypnutý</button>
+                <button type="button" class="glass-pill mini-pill" data-night="auto">S časovačem</button>
+                <button type="button" class="glass-pill mini-pill" data-night="on">Stále</button>
+            </div>
+        </div>
+        <div class="setting-name">Kde jsem usnul</div>
+        <div id="sleepHistory" class="sleep-history"></div>
+    </aside>
+
+    <!-- Panel Poslech: rychlost, hlas, ticho a tlačítka sluchátek -->
+    <aside id="listenPanel" class="look-panel sleep-panel listen-panel glass-panel is-closed" aria-label="Nastavení poslechu">
+        <div class="look-header">
+            <h2 class="look-title">Poslech <span class="setting-hint">platí pro tuto knihu</span></h2>
+            <button id="btnCloseListen" type="button" class="glass-pill mini-pill" aria-label="Zavřít panel"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="listen-row listen-wide">
+            <span class="setting-name">Rychlost</span>
+            <div class="segmented-group">
+                <button id="btnRateDown" type="button" class="glass-pill mini-pill rate-step" aria-label="Zpomalit">−</button>
+                <output id="rateValue" class="rate-value">1×</output>
+                <button id="btnRateUp" type="button" class="glass-pill mini-pill rate-step" aria-label="Zrychlit">+</button>
+                <button type="button" class="glass-pill mini-pill" data-rate="1">1×</button>
+                <button type="button" class="glass-pill mini-pill" data-rate="1.15">1,15×</button>
+                <button type="button" class="glass-pill mini-pill" data-rate="1.25">1,25×</button>
+                <button type="button" class="glass-pill mini-pill" data-rate="1.5">1,5×</button>
+                <button type="button" class="glass-pill mini-pill" data-rate="1.75">1,75×</button>
+            </div>
+        </div>
+        <div class="listen-row not-ios">
+            <span class="setting-name">Zesílení hlasu</span>
+            <div class="segmented-group">
+                <button type="button" class="glass-pill mini-pill" data-boost="0">Vypnuto</button>
+                <button type="button" class="glass-pill mini-pill" data-boost="1">Mírné</button>
+                <button type="button" class="glass-pill mini-pill" data-boost="2">Střední</button>
+                <button type="button" class="glass-pill mini-pill" data-boost="3">Silné</button>
+            </div>
+        </div>
+        <div class="listen-row not-ios">
+            <span class="setting-name">Přeskakovat ticho</span>
+            <div class="segmented-group">
+                <button type="button" class="glass-pill mini-pill" data-silence="off">Vypnuto</button>
+                <button type="button" class="glass-pill mini-pill" data-silence="on">Zapnuto</button>
+            </div>
+            <div id="silenceHint" class="setting-hint"></div>
+        </div>
+        <div class="listen-row listen-headset">
+            <span class="setting-name">Sluchátka: tlačítko „další“</span>
+            <div class="segmented-group">
+                <button type="button" class="glass-pill mini-pill" data-headset="headsetNext" data-value="chapter">Další kapitola</button>
+                <button type="button" class="glass-pill mini-pill" data-headset="headsetNext" data-value="skip">Skok vpřed</button>
+                <button type="button" class="glass-pill mini-pill" data-headset="headsetNext" data-value="bookmark">Uložit záložku</button>
+            </div>
+        </div>
+        <div class="listen-row">
+            <span class="setting-name">Sluchátka: tlačítko „předchozí“</span>
+            <div class="segmented-group">
+                <button type="button" class="glass-pill mini-pill" data-headset="headsetPrev" data-value="chapter">Předchozí kapitola</button>
+                <button type="button" class="glass-pill mini-pill" data-headset="headsetPrev" data-value="skip">Skok zpět</button>
+            </div>
+            <div class="setting-hint">Tlačítka platí pro všechny knihy.</div>
+        </div>
+    </aside>
+
+    <!-- Informační / chybová zpráva -->
+    <div id="toastMessage" class="toast-message glass-panel" role="status" aria-live="polite">
+        <span id="toastDot" class="dot dot-amber"></span>
+        <span id="toastText">Zpráva systému</span>
+        <button id="toastAction" type="button" class="source-card-primary mini-pill is-hidden">Zpět</button>
+    </div>
+
+    <!-- Horní stavová lišta (auto-hide) -->
+    <header id="topBar" class="ui-layer top-bar">
+        <div class="bar-group">
+            <button id="btnOpenMenu" type="button" class="glass-panel glass-pill action-pill" title="Knihovna a zdroje zvuku">
+                <svg class="i" aria-hidden="true"><use href="#i-menu"/></svg>
+                <span>Knihovna</span>
+            </button>
+        </div>
+
+        <div class="bar-group">
+            <button id="btnLock" type="button" class="glass-panel glass-pill icon-btn" title="Zamknout dotyk" aria-label="Zamknout dotyk">
+                <svg class="icon-sm" fill="currentColor" aria-hidden="true"><use href="#i-lock"/></svg>
+            </button>
+
+            <button id="btnSettings" type="button" class="glass-panel glass-pill icon-btn" title="Nastavení aplikace" aria-label="Nastavení">
+                <svg class="icon-sm" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+            </button>
+
+            <button id="btnFullscreen" type="button" class="glass-panel glass-pill icon-btn not-ios"title="Celá obrazovka" aria-label="Celá obrazovka">
+                <svg id="iconExpand" class="icon-sm" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/>
+                </svg>
+                <svg id="iconCompress" class="icon-sm is-hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Modální okno Nastavení -->
+    <section id="settingsModal" class="settings-modal is-closed" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="glass-panel settings-card">
+            <div class="settings-header">
+                <div>
+                    <h2 id="settingsTitle" class="settings-title">Nastavení</h2>
+                    <p class="settings-sub">Přizpůsobení ovládání, přechodů a výkonu tabletu</p>
+                </div>
+                <button id="btnCloseSettings" type="button" class="glass-pill mini-pill"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg> Zavřít</button>
+            </div>
+
+            <div class="settings-body">
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <div class="setting-name">Záloha rozposlouchaných míst</div>
+                        <div id="backupStatus" class="setting-hint">Místa v knihách, záložky, nastavení a vlastní scény (hlasové nahrávky ne)</div>
+                    </div>
+                    <div id="backupActions" class="segmented-group">
+                        <button id="btnBackupNow" type="button" class="glass-pill mini-pill"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg> Zálohovat teď</button>
+                        <label class="glass-pill mini-pill">
+                            <svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><span>Obnovit ze souboru</span>
+                            <input id="backupFileInput" type="file" class="sr-only">
+                        </label>
+                        <button id="btnBackupShare" type="button" class="glass-pill mini-pill is-hidden">Sdílet</button>
+                    </div>
+                    <div id="backupConfirm" class="backup-confirm is-hidden">
+                        <div id="backupSummary" class="setting-hint"></div>
+                        <div id="backupSceneWarning" class="setting-hint scene-warning is-hidden"></div>
+                        <div class="segmented-group">
+                            <button id="btnBackupApply" type="button" class="source-card-primary mini-pill"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg> Obnovit</button>
+                            <button id="btnBackupCancel" type="button" class="glass-pill mini-pill">Zrušit</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <div class="setting-name">Skrytí ovládacích lišt</div>
+                        <div class="setting-hint">Po jaké době neaktivity lišta zajede</div>
+                    </div>
+                    <div class="segmented-group" data-setting="autoHideMs">
+                        <button type="button" class="seg-btn glass-pill" data-value="5000">5s</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="10000">10s</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="20000">20s</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="30000">30s</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="0">Nikdy</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <div class="setting-name">Interval střídání scén</div>
+                        <div class="setting-hint">Platí při zapnutém střídání scén</div>
+                    </div>
+                    <div class="segmented-group" data-setting="cycleIntervalSec">
+                        <button type="button" class="seg-btn glass-pill" data-value="15">15s</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="25">25s</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="45">45s</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="60">60s</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="120">2m</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <div class="setting-name">Okruh automatických scén</div>
+                        <div class="setting-hint">Které vizualizace se mají střídat</div>
+                    </div>
+                    <div class="segmented-group" data-setting="cycleGroup">
+                        <button type="button" class="seg-btn glass-pill" data-value="all">Vše</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="animated">Animované</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="classic">Klasické</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="custom">Vlastní</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="favorites">Oblíbené</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <div class="setting-name">Krok přetáčení audioknihy</div>
+                        <div class="setting-hint">Tlačítka rychlého skoku zpět / vpřed</div>
+                    </div>
+                    <div class="segmented-group" data-setting="skipPreset">
+                        <button type="button" class="seg-btn glass-pill" data-value="10-10">−10 / +10s</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="15-30">−15 / +30s</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="30-30">−30 / +30s</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <div class="setting-name">Gesta na obrazovce</div>
+                        <div class="setting-hint">Dvojklep po stranách přetáčí, uprostřed pozastaví; tah do strany mění scénu, nahoru a dolů hlasitost. Ve scéně s dotykem prst nejdřív krátce přidrž, potom jím hýbej</div>
+                    </div>
+                    <div class="segmented-group" data-setting="gestures">
+                        <button type="button" class="seg-btn glass-pill" data-value="true">Zapnutá</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="false">Vypnutá</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <div class="setting-name">Po spuštění aplikace</div>
+                        <div class="setting-hint">Poslední rozposlouchaná kniha se vždy připraví na pokračování</div>
+                    </div>
+                    <div class="segmented-group" data-setting="launchMode">
+                        <button type="button" class="seg-btn glass-pill" data-value="home">Knihovna</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="ready">Poslední kniha</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="play">Rovnou přehrát</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <div class="setting-name">Chytrý návrat po pauze</div>
+                        <div class="setting-hint">Při pokračování po delší pauze vrátí pár sekund zpět</div>
+                    </div>
+                    <div class="segmented-group" data-setting="smartRewindSec">
+                        <button type="button" class="seg-btn glass-pill" data-value="0">Vypnuto</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="3">3s</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="5">5s</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <div class="setting-name">Proměny během kapitoly</div>
+                        <div class="setting-hint">Ke konci kapitoly se stmívá a ve scénách se něco děje</div>
+                    </div>
+                    <div class="segmented-group" data-setting="evolve">
+                        <button type="button" class="seg-btn glass-pill" data-value="true">Zapnuté</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="false">Vypnuté</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <div class="setting-name">Okrajová záře na rytmus</div>
+                        <div class="setting-hint">Jemný puls po obvodu obrazovky</div>
+                    </div>
+                    <div class="segmented-group" data-setting="beatGlow">
+                        <button type="button" class="seg-btn glass-pill" data-value="true">Zapnuto</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="false">Vypnuto</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <div class="setting-name">Kvalita vykreslování</div>
+                        <div class="setting-hint">Vyšší ostrost vs. výdrž baterie</div>
+                    </div>
+                    <div class="segmented-group" data-setting="dprLimit">
+                        <button type="button" class="seg-btn glass-pill" data-value="0.75">Úsporná</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="1">Vyvážená</button>
+                        <button type="button" class="seg-btn glass-pill" data-value="2">Plné rozlišení</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-footer">
+                <div class="drawer-action-btns">
+                    <button id="btnOpenSceneManager" type="button" class="glass-pill mini-pill">Správce &amp; import scén</button>
+                    <button id="btnResetSettings" type="button" class="glass-pill mini-pill">Výchozí</button>
+                </div>
+                <span class="settings-saved-note">Změny se ukládají automaticky</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Modální okno: Správce & Import vlastních vizualizačních scén -->
+    <section id="sceneManagerModal" class="settings-modal is-closed" role="dialog" aria-modal="true" aria-labelledby="sceneManagerTitle">
+        <div class="glass-panel settings-card scene-manager-card">
+            <div class="settings-header">
+                <div>
+                    <h2 id="sceneManagerTitle" class="settings-title">Správce &amp; import scén</h2>
+                    <p class="settings-sub">Načtěte vlastní `.js` vizualizaci bez přestavby aplikace</p>
+                </div>
+                <button id="btnCloseSceneManager" type="button" class="glass-pill mini-pill"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg> Zavřít</button>
+            </div>
+
+            <div class="settings-body">
+                <div class="setting-row">
+                    <div class="drawer-actions-bar">
+                        <div class="setting-label">
+                            <div class="setting-name">Import ze souboru nebo kódu</div>
+                            <div class="setting-hint">ES modul s <code>export default { name, render(ctx, api) }</code></div>
+                        </div>
+                        <div class="drawer-action-btns">
+                            <label class="glass-pill mini-pill">
+                                <svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><span>Nahrát .js</span>
+                                <input id="sceneFileInput" type="file" accept=".js,text/javascript,application/javascript" class="sr-only">
+                            </label>
+                            <button id="btnLoadExampleScene" type="button" class="glass-pill mini-pill">Vložit ukázku</button>
+                        </div>
+                    </div>
+
+                    <textarea id="sceneCodeInput" class="scene-code-input" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="export default {&#10;  id: 'moje-scena',&#10;  name: 'Moje scéna',&#10;  icon: '✨',&#10;  opaque: true,&#10;  render(ctx, api) { ... }&#10;}"></textarea>
+
+                    <div class="drawer-actions-bar">
+                        <span class="setting-hint">Vlastní scény se ukládají v aplikaci</span>
+                        <button id="btnImportSceneCode" type="button" class="source-card-primary mini-pill"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg> Importovat a spustit</button>
+                    </div>
+
+                    <div id="sceneImportConfirm" class="backup-confirm scene-import-confirm is-hidden" role="alert">
+                        <div id="sceneImportSource" class="setting-name"></div>
+                        <div class="setting-hint scene-warning">Scéna je program, ne obrázek. Běží odděleně od aplikace: ke knihovně, pozicím, záložkám, nahrávkám, ovládání ani na síť se nedostane. Dostává jen zvuk, barvy a postup v knize a kreslí na obrazovku. Aplikace kód nekontroluje, proto importujte jen scénu od zdroje, kterému věříte.</div>
+                        <div class="segmented-group">
+                            <button id="btnSceneImportApply" type="button" class="source-card-primary mini-pill"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg> Věřím jí, importovat</button>
+                            <button id="btnSceneImportCancel" type="button" class="glass-pill mini-pill">Zrušit</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-name">Nainstalované vlastní scény</div>
+                    <div id="customScenesList" class="chapter-list custom-scenes-list"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Vysouvací panel: Fronta kapitol a záložky -->
+    <aside id="chapterDrawer" class="chapter-drawer glass-panel is-closed" aria-label="Kapitoly a záložky">
+        <div class="chapter-drawer-header">
+            <div class="drawer-tabs">
+                <button id="tabQueue" type="button" class="glass-pill mini-pill active">Kapitoly</button>
+                <button id="tabBookmarks" type="button" class="glass-pill mini-pill"><span>Záložky (<span id="drawerBookmarksCount">0</span>)</span></button>
+            </div>
+            <button id="btnCloseChapters" type="button" class="glass-pill mini-pill" aria-label="Zavřít panel"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+
+        <!-- Pohled 1: Aktuální fronta kapitol -->
+        <div id="queuePane" class="drawer-pane">
+            <div class="drawer-actions-bar">
+                <div id="chapterDrawerCount" class="chapter-drawer-sub">Žádná audiokniha</div>
+                <div class="drawer-action-btns">
+                    <label class="glass-pill mini-pill" title="Přidat další kapitoly do aktuální fronty">
+                        <svg class="i" aria-hidden="true"><use href="#i-add"/></svg><span>Přidat kapitoly</span>
+                        <input id="appendFilesInput" type="file" accept="audio/*" multiple class="sr-only">
+                    </label>
+                    <button id="btnSaveToLibrary" type="button" class="glass-pill mini-pill" title="Uložit audioknihu do knihovny aplikace">
+                        <svg class="i" aria-hidden="true"><use href="#i-save"/></svg> Uložit
+                    </button>
+                </div>
+            </div>
+            <div id="chapterList" class="chapter-list"></div>
+        </div>
+
+        <!-- Pohled 2: Uložené záložky v aktuální knize -->
+        <div id="bookmarksPane" class="drawer-pane is-hidden">
+            <div class="drawer-actions-bar">
+                <div class="chapter-drawer-sub">Uložená místa v aktuální audioknize</div>
+                <button id="btnShareBookmarks" type="button" class="glass-pill mini-pill">Sdílet seznam</button>
+            </div>
+            <div class="bookmark-add-row">
+                <input id="bookmarkNoteInput" type="text" class="bookmark-note-input" placeholder="Volitelná poznámka k záložce…" maxlength="120">
+                <button id="btnAddBookmarkDrawer" type="button" class="source-card-primary mini-pill">+ Uložit záložku</button>
+            </div>
+            <div id="bookmarksList" class="chapter-list"></div>
+        </div>
+    </aside>
+
+    <!-- Panel Vzhled: scény, barvy a reakce na zvuk -->
+    <aside id="lookPanel" class="look-panel glass-panel is-closed" aria-label="Vzhled vizualizace">
+        <div class="look-header">
+            <h2 class="look-title">Vzhled</h2>
+            <div class="drawer-action-btns">
+            <button id="btnLookPin" type="button" class="glass-pill action-pill is-hidden" aria-pressed="false" title="Patří scéna a barvy jen k této knize?">
+                <svg class="i" aria-hidden="true"><use href="#i-bookmark"/></svg><span>Pro všechny knihy</span>
+            </button>
+            <button id="btnAutoCycle" type="button" class="glass-pill action-pill" title="Automatické střídání scén">
+                <svg id="autoCycleIcon" class="icon-sm icon-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                </svg>
+                <span>Střídat scény</span>
+                <span id="cycleCountdown" class="countdown-text">Vypnuto</span>
+            </button>
+                <button id="btnCloseLook" type="button" class="glass-pill mini-pill" aria-label="Zavřít panel"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+        </div>
+        <div class="scene-strip no-scrollbar" id="sceneButtons"></div>
+        <div class="controls-row">
+                <div class="palette-group" id="paletteButtons" title="Barevná paleta">
+                    <button type="button" data-palette="0" class="palette-btn active" style="background: linear-gradient(135deg, #22305c, #fcb976);" title="Zlatá hodinka" aria-label="Zlatá hodinka"></button>
+                    <button type="button" data-palette="1" class="palette-btn" style="background: linear-gradient(135deg, #2d7dcd, #62b886);" title="Ghibli louka" aria-label="Ghibli louka"></button>
+                    <button type="button" data-palette="2" class="palette-btn" style="background: linear-gradient(135deg, #60448a, #e488a2);" title="Pastelový soumrak" aria-label="Pastelový soumrak"></button>
+                    <button type="button" data-palette="3" class="palette-btn" style="background: linear-gradient(135deg, #0c5c80, #ff8e76);" title="Korálový oceán" aria-label="Korálový oceán"></button>
+                    <button type="button" data-palette="4" class="palette-btn" style="background: linear-gradient(135deg, #00f5d4, #7b2cbf);" title="Aurora Borealis" aria-label="Aurora Borealis"></button>
+                    <button type="button" data-palette="5" class="palette-btn" style="background: linear-gradient(135deg, #ff007f, #00e5ff);" title="Kyberpunk Neon" aria-label="Kyberpunk Neon"></button>
+                    <button type="button" data-palette="6" class="palette-btn" style="background: linear-gradient(135deg, #ffd166, #d97706);" title="Tekuté zlato" aria-label="Tekuté zlato"></button>
+                    <button type="button" id="btnPaletteCover" data-palette="cover" class="palette-btn palette-cover" title="Barvy podle obalu" aria-label="Barvy podle obalu" disabled>Obal</button>
+                </div>
+                <div class="slider-group">
+                    <span class="controls-label">Reakce na zvuk</span>
+                    <input id="sensitivitySlider" type="range" min="0.4" max="2.8" step="0.05" value="1.35" title="Citlivost reakce na zvuk" aria-label="Citlivost reakce na zvuk">
+                    <span id="sensitivityValue" class="slider-value">1.4×</span>
+                </div>
+        </div>
+    </aside>
+
+    <!-- Spodní ovládací panel -->
+    <footer id="bottomBar" class="ui-layer bottom-bar">
+        <div class="glass-panel control-dock">
+
+            <!-- Přehrávač audioknihy (zobrazí se po načtení souborů) -->
+            <div id="audiobookBar" class="audiobook-bar is-hidden">
+                <div class="ab-header">
+                    <div class="ab-title-wrap">
+                        <img id="abCoverThumb" class="ab-cover is-hidden" alt="">
+                        <span id="abCoverPlaceholder" class="ab-cover cover-placeholder is-hidden" aria-hidden="true"></span>
+                        <div class="ab-title-stack">
+                            <span id="abChapterTitle" class="ab-title">Kapitola</span>
+                            <span id="abBookMeta" class="ab-book-meta is-hidden"></span>
+                        </div>
+                    </div>
+                    <button id="btnOpenChapters" type="button" class="glass-pill mini-pill" title="Kapitoly, záložky a knihovna">
+                        <svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span>Kapitoly</span>
+                    </button>
+                    <button type="button" class="glass-pill mini-pill js-open-look">
+                        <svg class="i" aria-hidden="true"><use href="#i-look"/></svg><span>Vzhled</span>
+                    </button>
+                </div>
+
+                <div class="ab-progress-row">
+                    <span id="abTimeCurrent" class="ab-time">0:00</span>
+                    <input id="abSeekSlider" type="range" min="0" max="100" step="0.5" value="0" aria-label="Pozice v kapitole">
+                    <span id="abTimeDuration" class="ab-time ab-time-toggle" role="button" tabindex="0" title="Klepnutím přepnete celkový / zbývající čas">0:00</span>
+                </div>
+
+                <div class="ab-transport-row">
+                    <div class="ab-transport-main">
+                        <button id="btnAbPrev" type="button" class="glass-pill transport-btn" title="Předchozí kapitola" aria-label="Předchozí kapitola"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg></button>
+                        <button id="btnAbBack15" type="button" class="glass-pill transport-btn transport-step" title="Zpět">−15 s</button>
+                        <button id="btnAbPlayPause" type="button" class="transport-btn transport-play" title="Přehrát / Pozastavit" aria-label="Přehrát nebo pozastavit"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+                        <button id="btnAbFwd30" type="button" class="glass-pill transport-btn transport-step" title="Vpřed">+30 s</button>
+                        <button id="btnAbNext" type="button" class="glass-pill transport-btn" title="Další kapitola" aria-label="Další kapitola"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button>
+                    </div>
+
+                    <div class="ab-transport-meta">
+                        <button id="btnAbAddBookmark" type="button" class="glass-pill transport-btn" title="Uložit záložku na aktuální čas" aria-label="Uložit záložku"><svg class="i" aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+                        <button id="btnAbSpeed" type="button" class="glass-pill transport-btn" title="Rychlost a poslech" aria-label="Rychlost a poslech">1×</button>
+                        <button id="btnAbSleep" type="button" class="glass-pill transport-btn transport-sleep" title="Časovač spánku"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Časovač</span></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Jiný přehrávač: Storytel, Spotify, VLC… -->
+            <div id="externalBar" class="audiobook-bar is-hidden">
+                <div class="ab-header">
+                    <div class="ab-title-wrap">
+                        <img id="extCover" class="ab-cover is-hidden" alt="">
+                        <span id="extCoverPlaceholder" class="ab-cover cover-placeholder" aria-hidden="true"></span>
+                        <div class="ab-title-stack">
+                            <span id="extTitle" class="ab-title">Jiný přehrávač</span>
+                            <span id="extMeta" class="ab-book-meta"></span>
+                        </div>
+                    </div>
+                    <button id="btnExtAccess" type="button" class="glass-pill mini-pill is-hidden">Povolit ovládání</button>
+                    <button type="button" class="glass-pill mini-pill js-open-look">
+                        <svg class="i" aria-hidden="true"><use href="#i-look"/></svg><span>Vzhled</span>
+                    </button>
+                </div>
+                <div id="extProgressRow" class="ab-progress-row is-hidden">
+                    <span id="extTimeCurrent" class="ab-time">0:00</span>
+                    <input id="extSeekSlider" type="range" min="0" max="100" step="0.5" value="0" aria-label="Pozice">
+                    <span id="extTimeDuration" class="ab-time">0:00</span>
+                </div>
+                <div class="ab-transport-row">
+                    <div class="ab-transport-main">
+                        <button id="btnExtPrev" type="button" class="glass-pill transport-btn" aria-label="Předchozí"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg></button>
+                        <button id="btnExtBack" type="button" class="glass-pill transport-btn transport-step">−15 s</button>
+                        <button id="btnExtPlay" type="button" class="transport-btn transport-play" aria-label="Přehrát nebo pozastavit"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+                        <button id="btnExtFwd" type="button" class="glass-pill transport-btn transport-step">+30 s</button>
+                        <button id="btnExtNext" type="button" class="glass-pill transport-btn" aria-label="Další"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lišta pro ostatní zdroje zvuku (demo, mikrofon) -->
+            <div id="sourceBar" class="source-bar">
+                <span id="sourceName" class="source-name">Nic nehraje</span>
+                <button id="btnSynthPlayPause" type="button" class="glass-pill transport-btn is-hidden" aria-label="Pozastavit nebo spustit demo"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg></button>
+                <button type="button" class="glass-pill mini-pill js-open-look">
+                    <svg class="i" aria-hidden="true"><use href="#i-look"/></svg><span>Vzhled</span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Záložní input pro výběr složky v prohlížečích bez showDirectoryPicker -->
+    <input id="folderInputFallback" type="file" webkitdirectory directory multiple class="sr-only">
+
+    <!-- Skrytý HTML5 audio přehrávač pro frontu audioknihy -->
+    <audio id="localAudioPlayer" crossorigin="anonymous" class="is-hidden"></audio>
+
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
